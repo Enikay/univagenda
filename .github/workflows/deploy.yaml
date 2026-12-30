@@ -16,12 +16,33 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: npm install
+          node-version: 22
+      - run: npm ci || npm install
       - run: npx tsc
+      - name: Stage static files
+        shell: python3 {0}
+        run: |
+          from pathlib import Path
+
+          site = Path("_site")
+          site.mkdir(exist_ok=True)
+          raw = Path(".pages-include").read_text(encoding="utf-8-sig")
+
+          entries = filter(
+              None,
+              (line.split("#", 1)[0].strip() for line in raw.splitlines()),
+          )
+
+          for entry in entries:
+              src = Path(entry)
+              if src.is_absolute() or src == Path(".") or ".." in src.parts or src.parts[0] == site.name:
+                  raise ValueError(f"Chemin interdit : {entry}")
+              dst = site / src
+              dst.parent.mkdir(parents=True, exist_ok=True)
+              src.rename(dst)
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: '.'
+          path: '_site'
       - id: deployment
         uses: actions/deploy-pages@v4
